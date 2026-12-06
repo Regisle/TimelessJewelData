@@ -28,7 +28,7 @@ This tool requires several data files as inputs. Follow these steps to source th
 
 ### Parsing Brutal Restraint, Elegant Hubris, Lethal Pride, and Militant Faith
 
-Data files are uint8 arrays (1 byte per node+seed) in a pure binary format, where array\[node_id_INDEX \* jewel_seed_Size + jewel_seed_offset\] = index_of_Change
+Data files are uint8 arrays (1 byte per node+seed) in a pure binary format, where array\[node_id_INDEX \* jewel_seed_Size + jewel_seed_offset\] = change_id
 
 	node_id_INDEX is given by Node_Indices.csv
 	jewel_seed_Size is the number of seeds for a given jewel (note elegant hubris seeds are divided by 20)
@@ -38,11 +38,22 @@ A list of which nodes are in range of what jewel socket can be found in Jewel_No
 
 Also note that Node_Indices.csv contains indices for all modifiable nodes, but the non-Glorious Vanity jewels will only have data for notables (indices 0 to 390). Modifications to non-notables for these jewels are constant and thus have been omitted from their data files to save space.
 
-index_of_Change is dependant on value, 
+#### Interpreting the change_id
+The possible things a timeless jewel can do has grown past 256, so a global definition for what each id means is no longer possible while maintaining the one byte per alteration file size goal.
+As such, we have elected to re-index the changes on a per-jewel basis to keep file sizes smaller at the cost of interpretability.
 
-	additions are index_of_Change = _rid in alternate_passive_additions.json
-	replacements are index_of_Change - 94 = _rid in alternate_passive_skills.json
+The re-indexing is:
 
+    Assign additions an index equal to the _rid found in alternatepassiveadditions file
+	Assign replacements an index equal to the _rid found in the alternatepassiveskills file + the total number of additions for all jewels
+	If this new index is less than 256, that is its change_id
+	For all changes with index of 256 or greater:
+	    Pick the change with the lowest index that is not yet assigned a change_id
+		Assign it the smallest change_id that is not yet used
+
+So if you read a change_id of 7, then that means the change is either the 8th addition a timeless jewel can make (vaal_small_spell_damage) or the 8th stat your timeless jewel can make that would have had id >= 256 (templar_notable_lightning_conversion for example).
+
+#### Putting it all together...
 Non-Glorious Vanity jewels are relatively simple to parse with this definition:
 
 The suggested method for parsing non-GV is to:
@@ -58,16 +69,18 @@ It is also possible to SEEK directly to the byte in the file that holds the desi
 
 ### Parsing Glorious Vanity
 
-Glorious Vanity, having variable stat replacements for * *all* * nodes as well as multiple stats per notable with rolls on those stats, is a much larger file (hence compressed for github), and is more complex. Its parsing method is similar to the others, but requires a fair few tweaks:
+Glorious Vanity, having variable stat replacements for **all** nodes as well as multiple stats per notable with rolls on those stats, is a much larger file (hence compressed for github), and is more complex. Its parsing method is similar to the others, but requires a fair few tweaks:
 
-like before:
+like before, we have elected to re-index the possible changes on a per-jewel basis to keep file sizes smaller.
 
-	node_id_INDEX is given by Node_Indices.csv
-	jewel_seed_Size is the number of seeds for a given jewel
-	jewel_seed_offset is the value above the minimum
+The re-indexing is:
 
-	additions are index_of_Change = _rid in alternate_passive_additions.json
-	replacements are index_of_Change - 94 = _rid in alternate_passive_skills.json
+    Assign additions an index equal to the _rid found in alternatepassiveadditions file
+	Assign replacements an index equal to the _rid found in the alternatepassiveskills file + the total number of additions for all jewels
+	If this new index is less than 256, that is its change_id
+	For all changes with index of 256 or greater:
+	    Pick the change with the lowest index that is not yet assigned a change_id
+		Assign it the smallest change_id that is not yet used
 
 and data files are in a pure binary format with one byte per piece of information; however, with glorious vanity, each node requires multiple pieces of information.
 
